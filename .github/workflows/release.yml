@@ -1,0 +1,21 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  pack:
+    uses: miyu-agent/packages/.github/workflows/pack.yml@main
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - runs-on: macos-14
+            target: macos-aarch64
+    with:
+      package: macos-computer-use
+      runs-on: ${{ matrix.runs-on }}
+      target: ${{ matrix.target }}
+      build: |
+        chmod +x native/build.sh
+        ./native/build.sh
