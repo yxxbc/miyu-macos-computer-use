@@ -1,0 +1,8 @@
+bin/
+native/build/
+research/*/build/
+research/*/logs/
+research/*/screenshots/
+*.png
+!native/icon/*.png
+.DS_Store

@@ -1,0 +1,47 @@
+sources (14):
+  src/AXPrimitives.swift
+  src/AppDiscovery.swift
+  src/CommandHandlers.swift
+  src/Daemon.swift
+  src/FoundationJSON.swift
+  src/FoundationPaths.swift
+  src/GuideWindow.swift
+  src/OverlayDaemon.swift
+  src/Permissions.swift
+  src/Screenshot.swift
+  src/Store.swift
+  src/SyntheticInput.swift
+  src/TreeBuilding.swift
+  src/main.swift
++ swiftc -O -o build/MiyuComputerUse src/AXPrimitives.swift src/AppDiscovery.swift src/CommandHandlers.swift src/Daemon.swift src/FoundationJSON.swift src/FoundationPaths.swift src/GuideWindow.swift src/OverlayDaemon.swift src/Permissions.swift src/Screenshot.swift src/Store.swift src/SyntheticInput.swift src/TreeBuilding.swift src/main.swift -framework AppKit -framework ApplicationServices -framework ScreenCaptureKit -framework LocalAuthentication
+src/Daemon.swift:564:91: warning: treating a forced downcast to 'CFBoolean' as optional will never produce 'nil'
+ 562 |         if CFGetTypeID(v) == CFStringGetTypeID() { d["value"] = v as! String }
+ 563 |         else if CFGetTypeID(v) == CFNumberGetTypeID() { d["value"] = (v as! NSNumber).doubleValue }
+ 564 |         else if CFGetTypeID(v) == CFBooleanGetTypeID() { d["value"] = CFBooleanGetValue(v as! CFBoolean) }
+     |                                                                                         | | `- note: use 'as?' to perform a conditional downcast to 'CFBoolean'
+     |                                                                                         | `- warning: treating a forced downcast to 'CFBoolean' as optional will never produce 'nil'
+     |                                                                                         `- note: add parentheses around the cast to silence this warning
+ 565 |     }
+ 566 |     if let b = axBool(el, kAXEnabledAttribute) { d["enabled"] = b }
+
+src/Daemon.swift:926:20: warning: immutable value 'rec' was never used; consider replacing with '_' or removing it [#NoUsage]
+ 924 |     store.load()
+ 925 |     guard let ref = optString(req, "ref") else { return fail("INVALID_ARGS", "scroll-to 需要 ref") }
+ 926 |     guard let (el, rec) = elementFromRefString(ref) else {
+     |                    `- warning: immutable value 'rec' was never used; consider replacing with '_' or removing it [#NoUsage]
+ 927 |         return fail("STALE_REF", "ref \(ref) 已失效", delivery: "not_delivered")
+ 928 |     }
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+src/TreeBuilding.swift:65:90: warning: treating a forced downcast to 'CFBoolean' as optional will never produce 'nil'
+ 63 |             if CFGetTypeID(v) == CFStringGetTypeID() { value = String((v as! String).prefix(500)) }
+ 64 |             else if CFGetTypeID(v) == CFNumberGetTypeID() { value = "\((v as! NSNumber).doubleValue)" }
+ 65 |             else if CFGetTypeID(v) == CFBooleanGetTypeID() { value = CFBooleanGetValue(v as! CFBoolean) ? "true" : "false" }
+    |                                                                                        | | `- note: use 'as?' to perform a conditional downcast to 'CFBoolean'
+    |                                                                                        | `- warning: treating a forced downcast to 'CFBoolean' as optional will never produce 'nil'
+    |                                                                                        `- note: add parentheses around the cast to silence this warning
+ 66 |         }
+ 67 |         // State bits only for interactive nodes (get/is re-read live).
+built: build/MiyuComputerUse
+-rwxr-xr-x  1 mac  staff  495024 Dec 14 16:20 build/MiyuComputerUse
+build/MiyuComputerUse: Mach-O 64-bit executable arm64

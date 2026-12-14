@@ -1,0 +1,9 @@
+[package]
+version = "0.3.14"
+# macOS 专用：原生助手只在 macOS 构建与运行（AXUIElement / ScreenCaptureKit /
+# NSPanel overlay）。其它系统装上也用不了，故只声明 macos-aarch64。
+targets = ["macos-aarch64"]
+name = { en = "Computer Use (macOS)", zh = "电脑操控 (macOS)" }
+summary = { en = "Let the agent see and operate macOS apps through the accessibility tree: stable refs, background-first actions that never move your real cursor, and a virtual-cursor overlay (target highlight + status pill, Esc to take over)", zh = "让 agent 通过无障碍树看见并操作 macOS 应用：稳定元素引用、后台优先动作（不移你的真实光标/不抢焦点）、虚拟光标悬浮层（目标高亮+状态条，Esc 接管）" }
+author = "SHORiN-KiWATA"
+icon = "mouse-pointer-2"
