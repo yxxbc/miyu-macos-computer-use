@@ -6,3 +6,6 @@ research/*/screenshots/
 *.png
 !native/icon/*.png
 .DS_Store
+*.app/
+native/MiyuComputerUse.app/
+research/*/OverlayProto.app/

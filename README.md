@@ -5,30 +5,52 @@
 [vercel-labs/agent-desktop](https://github.com/vercel-labs/agent-desktop) 的
 「观察→操作→验证 + AX 语义动作 + 纯展示光标」形态，改造成 Miyu 软件包。
 
+## 安装与使用
+
+在 Miyu 里安装本包后，Agent 通过原生工具 `computer_use` 调用（不是
+shell 脚本）。源码安装：
+
+```bash
+git clone https://github.com/yxxbc/miyu-macos-computer-use.git
+cd miyu-macos-computer-use
+./native/build.sh            # swiftc + codesign，生成已签名 MiyuComputerUse.app
+miyu pkg install ./
+```
+
+首次使用需在系统设置里给 **Miyu Computer Use.app** 开两个权限
+（见下文「权限」），之后长期有效。
+
 ## 架构
 
 ```
-Miyu 工具 (scripts/computer_use.py, 薄壳)
-  │ 每调用 spawn 一次助手, JSON in/out
+Miyu 原生工具 computer_use (scripts/computer_use.py, 薄壳转发)
+  │ Unix socket (state dir, 0700)
   ▼
-bin/miyu-computer-use (Swift 原生助手, 稳定签名)
-  ├─ AX 元素树观察 + @s<N>:e<M> ref (状态文件 di MIYU_STATE_DIR)
+serve 守护进程 (LaunchServices 拉起, 自己持有 TCC 授权)
+  ├─ AX 元素树观察 + @s<N>:e<M> ref (状态文件于 MIYU_STATE_DIR)
   ├─ 语义动作: AXPress / AXSetValue / AXOpen / ScrollToVisible
   ├─ 后台指针: CGEvent.postToPid (不移动真实光标)
   ├─ 前台兜底 (delivery=headed): 保存→移动→点击→还原真实光标
-  ├─ ScreenCaptureKit 窗口截图 (排除自家悬浮层)
-  └─ overlay 守护进程: NSPanel 虚拟光标 + 高亮框 + 状态条
-       nonactivatingPanel + ignoresMouseEvents, Esc/用户输入即暂停
+  ├─ ScreenCaptureKit 窗口截图
+  └─ 写命令文件 overlay-cmd.json (不阻塞、不碰 AppKit)
+       ▼
+     overlay-daemon 子进程 (独立进程, 主 runloop + DisplayLink)
+       └─ NSPanel 虚拟光标 + 高亮框 + 状态条 (暂停/结束按钮可点)
 ```
+
+为什么守护要由 LaunchServices 拉起：子进程默认继承宿主（Miyu）的
+responsible 身份，TCC 授权只记在宿主头上，助手自己开的开关永远查不到。
+经 `open -n -g MiyuComputerUse.app --args serve` 启动后，守护进程
+自成 responsible，授权记在 **Miyu Computer Use.app** 自己名下。
 
 只支持 macOS（Apple Silicon, `targets = ["macos-aarch64"]`）。
 
 ## 权限（必读）
 
-macOS 的 TCC 授权按**签名二进制**归属，shell/Python 子进程的授权不可靠，
-所以助手是独立签名程序。两个权限：
+macOS 的 TCC 授权按 responsible 进程归属，shell/Python 子进程的授权不可靠，
+所以助手是独立签名的守护进程。两个权限：
 
-1. **辅助功能** — 读 AX 树、发语义动作（没它什么都看不见）。
+1. **辅助功能**（macOS 27 显示名为「设备控制与数据访问」）— 读 AX 树、发语义动作（没它什么都看不见）。
 2. **屏幕录制** — 仅截图需要；没它截图是白板，AX 观察不受影响。
 
 调 `computer_use {op:"permissions", action:"guide", kind:"accessibility"}`：助手
@@ -42,8 +64,11 @@ macOS 的 TCC 授权按**签名二进制**归属，shell/Python 子进程的授�
 ## 不打扰主人的保证
 
 - 默认后台动作：语义层不移光标、不激活 App、不抢键盘；指针层定向投递到目标进程。
-- 悬浮层面板：`nonactivatingPanel + ignoresMouseEvents`，点击直通、键盘仍归用户
-  当前 App；层级在状态栏之上，菜单上也可见；全 Space/全屏跟随。
+- 悬浮层面板：`nonactivatingPanel`，仅状态条按钮区域拦截点击，其余穿透；
+  层级在状态栏之上，菜单上也可见；全 Space/全屏跟随。
+- 光标层两态：操作时置顶浮现（状态条写明当前动作），停手 5 秒自动隐藏，
+  会话结束立刻关面板停子进程，不常驻桌面。
+- 状态条有真按钮：**暂停/继续、结束** 都可点（其余区域穿透）；Esc 同样接管。
 - 用户活动中/按 Esc：守护进程标记接管，后续动作以 `USER_TAKEOVER` 拒收，
   agent 等待主人明说继续；`force` 只在主人明确同意时使用。
 - 会弹框的动作（`…` 结尾按钮、右键、状态栏图标）在后台模式先拦下报告
@@ -58,11 +83,22 @@ macOS 的 TCC 授权按**签名二进制**归属，shell/Python 子进程的授�
 | App/窗口 | `list-apps`, `list-windows`, `list-surfaces`, `launch-app`, `close-app` |
 | 观察 | `snapshot`, `find`, `get`, `is`, `screenshot` |
 | 动作 | `click`, `set-value`, `type`, `clear`, `press-key`, `hotkey`, `scroll`, `scroll-to`, `drag`, `move-cursor`, `mouse-click` |
-| 编排 | `wait`, `batch` |
+| 编排 | `wait`, `batch`（支持 `parallel` 并发独立步骤） |
 
 交付状态如实回报：`delivered_verified / delivered_unverified / not_delivered`
 + `effect: observed / indeterminate / not_observed`，失败带
 `code / suggestion / disposition.retry`。`not_delivered` 才可安全重试。
+
+## 并发
+
+守护进程 socket 并发接单、串行分发（光标动画与 AX store 状态需串行，
+与 agent-desktop 的 lease 模型一致）；`batch {parallel:true}` 可并发
+执行互不依赖的读步骤（如多个 App 的快照/截图）。
+
+## 调研笔记
+
+`research/` 下是开发期的调研与验证记录（社区方案、光标原型、拆分方案），
+不是运行时代码；正式实现以 `native/main.swift` 为准。
 
 ## 构建
 
@@ -72,7 +108,7 @@ miyu pkg info ./
 miyu pkg install ./
 ```
 
-助手状态（快照/ref/悬浮层命令）存于 Miyu 的 `MIYU_STATE_DIR`，勿入公开日志；
+助手状态（快照/ref 守护 socket）存于 Miyu 的 `MIYU_STATE_DIR`，勿入公开日志；
 截图与快照含桌面内容，同样按敏感数据处理。
 
 ## 已知边界
